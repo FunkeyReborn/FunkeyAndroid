@@ -2,7 +2,9 @@ package com.funkeyreborn.android;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
@@ -15,6 +17,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -23,6 +26,9 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
 
@@ -34,11 +40,16 @@ public class MainActivity extends Activity {
     private static final String HOST = "funkey.local";
     private WebView web;
     private File saves;
+    private File exported;
+    private String pendingLocal;
+    private volatile String lang = Locale.getDefault().getLanguage();
+    private static final int SAVE_TO = 1, IMPORT_FROM = 2;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         saves = new File(getFilesDir(), "save");
+        applyImport();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -63,6 +74,138 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** the dialogs speak the language of the game */
+    private String t(String en, String fr, String es) {
+        return "fr".equals(lang) ? fr : "es".equals(lang) ? es : en;
+    }
+
+    private void say(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+    }
+
+    private File newExport(String local) throws IOException {
+        File dir = new File(getCacheDir(), "export");
+        SaveFile.delete(dir);
+        dir.mkdirs();
+        File f = new File(dir, "FunkeyReborn-save-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date()) + ".zip");
+        SaveFile.write(saves, local, f);
+        return f;
+    }
+
+    private void export(boolean share, String local) {
+        try {
+            exported = newExport(local);
+            if (share) {
+                Uri uri = Uri.parse("content://com.funkeyreborn.android.share/" + exported.getName());
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/zip");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.setClipData(ClipData.newRawUri(exported.getName(), uri));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, t("Share my save", "Partager ma sauvegarde", "Compartir mi partida")));
+            } else {
+                Intent to = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                to.addCategory(Intent.CATEGORY_OPENABLE);
+                to.setType("application/zip");
+                to.putExtra(Intent.EXTRA_TITLE, exported.getName());
+                startActivityForResult(to, SAVE_TO);
+            }
+        } catch (Exception e) {
+            say(t("Export failed", "L'export a \u00e9chou\u00e9", "Error al exportar") + " : " + e.getMessage());
+        }
+    }
+
+    private void pickImport() {
+        Intent from = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        from.addCategory(Intent.CATEGORY_OPENABLE);
+        from.setType("*/*");
+        try {
+            startActivityForResult(from, IMPORT_FROM);
+        } catch (Exception e) {
+            say(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (request == SAVE_TO) {
+            try {
+                File dir = new File(getCacheDir(), "export");
+                File f = exported != null ? exported : dir.listFiles()[0];
+                InputStream in = new FileInputStream(f);
+                OutputStream out = getContentResolver().openOutputStream(uri);
+                try {
+                    SaveFile.copy(in, out);
+                } finally {
+                    out.close();
+                    in.close();
+                }
+                say(t("Save written", "Sauvegarde enregistr\u00e9e", "Partida guardada"));
+            } catch (Exception e) {
+                say(t("Export failed", "L'export a \u00e9chou\u00e9", "Error al exportar") + " : " + e.getMessage());
+            }
+        } else if (request == IMPORT_FROM) {
+            final File staged = new File(getFilesDir(), "import.new");
+            try {
+                SaveFile.delete(staged);
+                InputStream in = getContentResolver().openInputStream(uri);
+                try {
+                    SaveFile.read(in, staged);
+                } finally {
+                    in.close();
+                }
+            } catch (Exception e) {
+                SaveFile.delete(staged);
+                say(t("This file is not a FunkeyReborn save", "Ce fichier n'est pas une sauvegarde FunkeyReborn", "Este archivo no es una partida de FunkeyReborn"));
+                return;
+            }
+            new AlertDialog.Builder(this)
+                    .setMessage(t("Replace the current save with this one? The game will restart.",
+                            "Remplacer la sauvegarde actuelle par celle-ci ? Le jeu va red\u00e9marrer.",
+                            "\u00bfSustituir la partida actual por esta? El juego se reiniciar\u00e1."))
+                    .setPositiveButton(t("Replace", "Remplacer", "Sustituir"), new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            // the running game must not write any more; the files are swapped when the screen starts again
+                            web.destroy();
+                            staged.renameTo(new File(getFilesDir(), "import"));
+                            recreate();
+                        }
+                    })
+                    .setNegativeButton(t("Cancel", "Annuler", "Cancelar"), null)
+                    .show();
+        }
+    }
+
+    /** a save the player accepted: put in place before anything runs; the one it replaces stays in save.bak */
+    private void applyImport() {
+        File ready = new File(getFilesDir(), "import");
+        if (!ready.isDirectory()) return;
+        File fresh = new File(ready, "save"), old = new File(getFilesDir(), "save.bak");
+        if (fresh.isDirectory()) {
+            SaveFile.delete(old);
+            saves.renameTo(old);
+            if (!fresh.renameTo(saves)) old.renameTo(saves);
+        }
+        File local = new File(ready, "local.json");
+        if (local.isFile()) {
+            try {
+                InputStream in = new FileInputStream(local);
+                try {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    SaveFile.copy(in, out);
+                    pendingLocal = out.toString("UTF-8");
+                } finally {
+                    in.close();
+                }
+            } catch (IOException e) {
+                pendingLocal = null;
+            }
+        }
+        SaveFile.delete(ready);
     }
 
     private static String mime(String p) {
@@ -189,6 +332,38 @@ public class MainActivity extends Activity {
             if (rel != null) new File(saves, rel).delete();
         }
 
+        /** local = the page's storage, as JSON; share: to another app, else to a file the player chooses */
+        @JavascriptInterface
+        public void exportSave(final boolean share, final String local) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    export(share, local);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void importSave() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    pickImport();
+                }
+            });
+        }
+
+        /** the page's storage of an imported save, once */
+        @JavascriptInterface
+        public synchronized String takeLocal() {
+            String s = pendingLocal;
+            pendingLocal = null;
+            return s;
+        }
+
+        @JavascriptInterface
+        public void language(String code) {
+            lang = code;
+        }
+
         @JavascriptInterface
         public void exit() {
             runOnUiThread(new Runnable() {
@@ -224,10 +399,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        new AlertDialog.Builder(this).setMessage("Quitter le jeu ?").setPositiveButton("Quitter", new DialogInterface.OnClickListener() {
+        new AlertDialog.Builder(this).setMessage(t("Quit the game?", "Quitter le jeu ?", "\u00bfSalir del juego?")).setPositiveButton(t("Quit", "Quitter", "Salir"), new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 finish();
             }
-        }).setNegativeButton("Rester", null).show();
+        }).setNegativeButton(t("Stay", "Rester", "Quedarse"), null).show();
     }
 }

@@ -16,7 +16,7 @@ var HOST = (function () {
     py = P.pyimport("pyhost");
   }
   const ready = boot();
-  ready.catch(e => { console.error(e); const m = document.getElementById("msg") || document.body.appendChild(document.createElement("div")); m.id = "msg"; m.textContent = "Erreur au démarrage : " + String(e).slice(-200); });
+  ready.catch(e => { console.error(e); const m = document.getElementById("msg") || document.body.appendChild(document.createElement("div")); m.id = "msg"; m.textContent = T("Erreur au démarrage : ") + String(e).slice(-200); });
 
   // the game talks to its server with an XMLSocket; Ruffle turns it into a WebSocket, which ends here
   const b64 = b => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); };

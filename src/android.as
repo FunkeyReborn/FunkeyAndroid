@@ -328,6 +328,7 @@ AC.run = function (cmd, arg) {
     }
     if (sm.getTop().type == "main_menu") { return "menu"; }
     if (cmd == "list") { return AC.listNames(arg); }
+    if (cmd == "save") { if (!AC.hasUser()) { return "nouser"; } ModAPI.saveProfile(); return "ok"; }
     if (cmd == "houses") { return AC.houses(); }
     if (cmd == "house") { return AC.house(arg); }
     if (cmd == "act") { return AC.act(arg); }

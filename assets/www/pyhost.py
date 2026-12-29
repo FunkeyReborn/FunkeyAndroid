@@ -109,7 +109,9 @@ def start():
     launcher = L
     hub = L.HUB = L.make_hub()
     if not os.path.exists(os.path.join(GAME, 'data', 'lang.json')):
-        L.language().choose('fr')
+        code = str(js.navigator.language)[:2]        # first start: the phone's language, if the game has it
+        if code in ('fr', 'es'):
+            L.language().choose(code)
     sync()
 
 

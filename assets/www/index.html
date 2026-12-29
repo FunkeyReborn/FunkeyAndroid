@@ -29,13 +29,22 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:sans-
 #fps{position:fixed;left:6px;top:4px;z-index:18;color:#fff;background:#0008;border-radius:8px;padding:2px 7px;font-size:12px;display:none;pointer-events:none}
 </style>
 <script>
+// an imported save brings the page's storage: put back before the game reads it
+(function () {
+  try {
+    var j = window.Android.takeLocal();
+    if (!j) return;
+    var o = JSON.parse(j); localStorage.clear();
+    for (var k in o) localStorage.setItem(k, String(o[k]));
+  } catch (e) { console.warn(e); }
+})();
 window.RufflePlayer = window.RufflePlayer || {};
 window.RufflePlayer.config = { publicPath: "/__ruffle/", autoplay: "on", allowScriptAccess: true, unmuteOverlay: "hidden",
   splashScreen: false, contextMenu: "off", letterbox: "off", warnOnUnsupportedContent: false, logLevel: "warn", quality: "high", showSwfDownload: false,
   socketProxy: [{ host: "a1.mattel.com", port: 80, proxyUrl: "ws://funkey.local/ws" }] };
 </script>
-<script src="/__ruffle/ruffle.js"></script><script src="/py/pyodide.js"></script><script src="/host.js"></script><script src="/lists.js"></script></head>
-<body><div id="c"></div><div id="msg">Chargement…</div>
+<script src="/__ruffle/ruffle.js"></script><script src="/py/pyodide.js"></script><script src="/host.js"></script><script src="/lists.js"></script><script src="/i18n.js"></script></head>
+<body><div id="c"></div><div id="msg">…</div>
 <div id="mb">☰</div>
 <div id="pad">
 <div class="b" data-k="ArrowUp" style="left:68px;bottom:124px">▲</div><div class="b" data-k="ArrowLeft" style="left:8px;bottom:66px">◀</div>
@@ -113,7 +122,7 @@ window.addEventListener("load", () => {
   const $ = id => document.getElementById(id);
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   let toastT = 0;
-  function toast(t) { $("toast").textContent = t; $("toast").style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => $("toast").style.display = "none", 2500); }
+  function toast(t) { $("toast").textContent = T(t); $("toast").style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => $("toast").style.display = "none", 2500); }
   const WHY = { wait: "Le jeu charge encore", nouser: "Ouvre d'abord un profil", menu: "Entre d'abord dans la partie (PLAY)", none: "Pas disponible" };
   function ask(cmd, arg) {
     try { if (typeof p.h_cheat === "function") return String(p.h_cheat(cmd, String(arg === undefined ? "" : arg))); } catch (e) { console.warn(e); }
@@ -126,7 +135,7 @@ window.addEventListener("load", () => {
     return true;
   }
   function close() { $("panel").style.display = "none"; p.focus(); }
-  function add(tag, cls, text, parent) { const d = document.createElement(tag); d.className = cls; if (text !== undefined) d.textContent = text; (parent || $("list")).appendChild(d); return d; }
+  function add(tag, cls, text, parent) { const d = document.createElement(tag); d.className = cls; if (text !== undefined) d.textContent = T(text); (parent || $("list")).appendChild(d); return d; }
   const item = (label, fn) => { const d = add("div", "it", label); d.onclick = fn; return d; };
   const section = t => add("div", "sec", t);
   // codex page (290 x 406 picture): BOXES gives where each colour stands on each page
@@ -154,18 +163,18 @@ window.addEventListener("load", () => {
   function choice(k, st, names, values) {
     names.forEach((n, i) => { const v = values ? values[i] : i; const d = item(n, () => { if (set(k, v)) redraw(); }); if (st[k] === v) d.classList.add("sel"); });
   }
-  function toggle(label, on, fn) { const d = item(label + " : " + (on ? "OUI" : "NON"), () => { fn(!on); redraw(); }); if (on) d.classList.add("sel"); }
+  function toggle(label, on, fn) { const d = item(T(label) + " : " + T(on ? "OUI" : "NON"), () => { fn(!on); redraw(); }); if (on) d.classList.add("sel"); }
   const flag = (label, k, st) => toggle(label, st[k] === 1, v => set(k, v ? 1 : 0));
   function slider(label, k, st, min, max, step, fmt) {
     if (st[k] === undefined) return;
     const d = add("div", "sl"); const t = add("span", "", "", d); const i = add("input", "", undefined, d);
     i.type = "range"; i.min = min; i.max = max; i.step = step; i.value = st[k];
-    const txt = () => t.textContent = label + " : " + (fmt ? fmt(Number(i.value)) : i.value);
+    const txt = () => t.textContent = T(label) + " : " + (fmt ? fmt(Number(i.value)) : i.value);
     txt(); i.oninput = txt; i.onchange = () => set(k, i.value);
   }
   const missing = (st, k) => { if (st[k] !== undefined) return false; add("div", "sec", "Entre dans le jeu puis rouvre le menu."); return true; };
   const hhmm = h => Math.floor(h) % 24 + " h " + String(Math.floor(h % 1 * 60)).padStart(2, "0");
-  const goWorld = z => { if (cheat(z[0], z[1], "Direction : " + z[2])) { store.set("world", ZONES.indexOf(z)); close(); } };
+  const goWorld = z => { if (cheat(z[0], z[1], T("Direction : ") + T(z[2]))) { store.set("world", ZONES.indexOf(z)); close(); } };
   const stepWorld = d => goWorld(ZONES[(Number(store.get("world", "0")) + d + ZONES.length) % ZONES.length]);
 
   const TABS = [
@@ -179,9 +188,9 @@ window.addEventListener("load", () => {
       section("Aller à"); ZONES.forEach(z => item(z[2], () => goWorld(z)));
     }],
     ["💰", "Argent", () => {
-      const m = ask("money"); if (!WHY[m]) section("Tu as " + m.split("|")[0] + " pièces et " + m.split("|")[1] + " noix de coco");
+      const m = ask("money"); if (!WHY[m]) section(T("Tu as ") + m.split("|")[0] + T(" pièces et ") + m.split("|")[1] + T(" noix de coco"));
       const money = v => { if (cheat("coins", Math.max(0, Math.min(999999, v)), "Pièces mises à jour")) redraw(); };
-      [1000, 10000, 100000].forEach(n => item("+ " + n.toLocaleString("fr-FR") + " pièces", () => { const x = ask("money"); if (WHY[x]) return toast(WHY[x]); money(Number(x.split("|")[0]) + n); }));
+      [1000, 10000, 100000].forEach(n => item("+ " + n.toLocaleString(LOCALE()) + T(" pièces"), () => { const x = ask("money"); if (WHY[x]) return toast(WHY[x]); money(Number(x.split("|")[0]) + n); }));
       item("999 999 pièces", () => money(999999));
       item("Vider la bourse", () => money(0));
       item("9 999 noix de coco", () => { if (cheat("coconuts", 9999, "Noix de coco : 9 999")) redraw(); });
@@ -192,18 +201,18 @@ window.addEventListener("load", () => {
       section("Objets et Funkey");
       item("🎁 Débloquer tous les objets", () => cheat("act", "unlock", "Ajout des objets en cours…"));
       const st = state();
-      if (st.unlock > 0) section("Ajout en cours : encore " + st.unlock + " objets");
+      if (st.unlock > 0) section(T("Ajout en cours, objets restants : ") + st.unlock);
       item("🫧 Laver le Funkey", () => cheat("act", "wash", "Tout propre"));
       item("💩 Le salir (pour tester)", () => cheat("act", "dirty", "Tout sale"));
-      if (st.dirt !== undefined) section("Saleté actuelle : " + st.dirt + " / 5");
+      if (st.dirt !== undefined) section(T("Saleté actuelle : ") + st.dirt + " / 5");
       section("Jammers (portail)");
       [1, 10, 50].forEach(n => item("+ " + n + " jammer" + (n > 1 ? "s" : ""), () => cheat("jammer", n, "+ " + n + " jammer" + (n > 1 ? "s" : ""))));
       [["familiar", "Familiers", "Tous les familiers"], ["mood", "Humeurs", "Toutes les humeurs"]].forEach(k => {
         section(k[1]);
         const l = ask("list", k[0]);
         if (WHY[l] || !l) { add("div", "sec", WHY[l] || "Liste vide"); return; }
-        item("★ " + k[2], () => cheat("all" + k[0], "", k[2] + " : ajoutés"));
-        l.split("|").forEach(e => { const x = e.split("~"); item(x[1], () => cheat(k[0], x[0], x[1] + " : ajouté")); });
+        item("★ " + T(k[2]), () => cheat("all" + k[0], "", T(k[2]) + T(" : ajoutés")));
+        l.split("|").forEach(e => { const x = e.split("~"); item(x[1], () => cheat(k[0], x[0], x[1] + T(" : ajouté"))); });
       });
     }],
     ["🛒", "Boutiques", () => MARTS.forEach(m => item(m[1], () => { if (cheat("shop", m[0] + "|" + m[2] + "|" + (m[1].indexOf("Mega") >= 0 ? 1 : 0))) close(); }))],
@@ -213,17 +222,17 @@ window.addEventListener("load", () => {
       const [act, trash, names] = a.split("|"); const list = names.split("~");
       const house = (what, msg) => { if (cheat("house", what, msg)) redraw(); };
       list.forEach((n, i) => {
-        section((n || "Emplacement " + (i + 1) + " (libre)") + (i === Number(act) ? "  ✔ tu es ici" : ""));
+        section((n || T("Emplacement libre ") + (i + 1)) + (i === Number(act) ? "  ✔ " + T("tu es ici") : ""));
         item(n ? "Y aller" : "Créer une maison vide", () => { if (cheat("house", "go:" + i)) close(); });
         if (n && i !== Number(act)) item("Supprimer", () => house("del:" + i, "Mise à la corbeille"));
       });
       section("Plus");
       item("Copier ma maison actuelle", () => house("dup:0", "Maison copiée"));
-      if (Number(trash) > 0) item("Récupérer la dernière supprimée (" + trash + ")", () => house("restore:0", "Maison récupérée"));
+      if (Number(trash) > 0) item(T("Récupérer la dernière supprimée") + " (" + trash + ")", () => house("restore:0", "Maison récupérée"));
     }],
     ["🌗", "Jour/nuit", () => {
       const st = state(); if (missing(st, "dn.mode")) return;
-      section("Il est " + hhmm(st["dn.hour"]) + " dans le jeu");
+      section(T("Heure du jeu : ") + hhmm(st["dn.hour"]));
       choice("dn.mode", st, ["Désactivé", "Heure du téléphone", "Accéléré", "Heure fixe"]);
       if (st["dn.mode"] === 3) slider("Heure", "dn.fixed", st, 0, 23.5, 0.5, hhmm);
       if (st["dn.mode"] === 2) slider("Durée d'une journée", "dn.minutes", st, 1, 60, 1, v => v + " min");
@@ -249,7 +258,7 @@ window.addEventListener("load", () => {
       open("ace", "Éditeur d'Ace"); open("mulch", "Éditeur de Mulch");
       section("Labo d'Angus");
       item("🧪 Ouvrir le labo", () => { const a = ask("act", "lab"); if (a === "ok") close(); else toast(a === "offline" ? "Serveur pas encore connecté, réessaie" : WHY[a] || "Pas disponible"); });
-      section("Serveur local : " + (st.srv === 1 ? "connecté ✔" : "pas connecté"));
+      section(T("Serveur local : ") + T(st.srv === 1 ? "connecté ✔" : "pas connecté"));
     }],
     ["⚙️", "Réglages", () => {
       const st = state();
@@ -264,6 +273,20 @@ window.addEventListener("load", () => {
       item("🔇 Couper les sons coincés", () => { ask("hush"); toast("Sons coupés"); });
       const l = HOST.lang().split("|");
       if (l.length > 1) { section("Langue du jeu (le jeu redémarre)"); l.slice(1).forEach(x => { const c = x.split("="); item((c[0] === l[0] ? "✔ " : "") + c[1], () => window.fk_lang_set(c[0])); }); }
+      section("Ma sauvegarde");
+      item("⬆️ Exporter ma sauvegarde", () => {
+        ask("save");                                 // the game writes its profile first
+        $("list").innerHTML = "";
+        section("Le fichier contient ton compte : ne l'envoie qu'à des personnes de confiance.");
+        const send = share => {
+          const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } } catch (e) {}
+          window.Android.exportSave(share, JSON.stringify(o));
+        };
+        item("📤 Partager", () => send(true));
+        item("💾 Enregistrer sur le téléphone", () => send(false));
+        item("◀ Retour", redraw);
+      });
+      item("⬇️ Importer une sauvegarde", () => window.Android.importSave());
       section("Diagnostic");
       item("📜 Journal", () => { $("list").innerHTML = ""; item("◀ Retour", redraw); add("pre", "log", HOST.journal(30)); });
     }],
@@ -279,10 +302,14 @@ window.addEventListener("load", () => {
     const top = keep ? $("list").scrollTop : 0;
     cur = n; store.set("tab", n);
     [...$("tabs").children].forEach((t, i) => t.classList.toggle("on", i === n));
-    $("title").textContent = TABS[n][1]; $("list").innerHTML = ""; TABS[n][2](); $("list").scrollTop = top;
+    $("title").textContent = T(TABS[n][1]); $("list").innerHTML = ""; TABS[n][2](); $("list").scrollTop = top;
   }
   TABS.forEach((t, i) => { const d = add("div", "tab", undefined, $("tabs")); add("b", "", t[0], d); add("span", "", t[1], d); d.onclick = () => show(i); });
-  $("mb").onclick = () => { $("panel").style.display = "flex"; show(cur); };
+  $("mb").onclick = () => {
+    setLanguage(HOST.lang().split("|")[0]);
+    [...$("tabs").children].forEach((d, i) => d.lastChild.textContent = T(TABS[i][1]));
+    $("panel").style.display = "flex"; show(cur);
+  };
   $("close").onclick = close; $("panel").onclick = e => { if (e.target === $("panel")) close(); };
   // apply the saved widescreen choice once the mods are up
   if (store.get("wide", "1") !== "1") { const t = setInterval(() => { if (ask("wide", 0) === "ok") clearInterval(t); }, 1000); }
@@ -308,6 +335,6 @@ window.addEventListener("load", () => {
     b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
   });
 
-  HOST.ready.then(() => { p.load({ url: "/Main.swf" }); setTimeout(() => { $("msg").remove(); p.focus(); }, 3000); });
+  HOST.ready.then(() => { setLanguage(HOST.lang().split("|")[0]); p.load({ url: "/Main.swf" }); setTimeout(() => { $("msg").remove(); p.focus(); }, 3000); });
 });
 </script></body></html>

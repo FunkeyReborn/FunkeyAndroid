@@ -24,6 +24,11 @@ it is signed with the same key. Do not share it either.
 
 The ☰ button opens the phone menu: Funkeys, worlds, coins, chest, shops, houses, day and night, weather,
 seasons, the level editors of Ace and Mulch, Angus' Lab and the settings. A long press is a right click.
+
+The menu speaks the language of the game (English, French, Spanish). Settings, "My save": export your save
+(share it to another app, or save it on the phone) and import it on another phone. The file holds your account:
+only send it to people you trust.
+
 Arrow buttons show up by themselves in the mini games (Settings: automatic, always or never).
 
 ## Beta: what to expect

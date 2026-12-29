@@ -64,7 +64,7 @@ def main():
     jar = os.environ.get('ANDROID_JAR', '/usr/lib/android-sdk/platforms/android-23/android.jar')
     if not os.path.exists(jar): sys.exit('android.jar not found: set ANDROID_JAR')
     os.makedirs(B + '/classes')
-    run(tool('javac'), '-nowarn', '--release', '8', '-classpath', jar, '-d', B + '/classes', HERE + '/java/com/funkeyreborn/android/MainActivity.java')
+    run(tool('javac'), '-nowarn', '--release', '8', '-classpath', jar, '-d', B + '/classes', *glob.glob(HERE + '/java/com/funkeyreborn/android/*.java'))
     dx = shutil.which('dalvik-exchange') or shutil.which('dx')
     if dx: run(dx, '--dex', '--output=' + B + '/classes.dex', B + '/classes')
     else: run(tool('d8'), '--output', B, *glob.glob(B + '/classes/**/*.class', recursive=True))
