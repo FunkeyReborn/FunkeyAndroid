@@ -12,7 +12,7 @@ the game, on your PC. That APK is for your own use: **do not share it**.
 You need Python 3.10 or newer, and the Windows zip of your game made with FunkeyReborn
 (`FunkeyReborn-*-core-normal-mods-windows*.zip`, the version without HD).
 
-1. Download `FunkeyAndroid.zip` from the releases and unpack it.
+1. Download `FunkeyAndroid.zip` from the [download page](https://funkeyreborn.github.io/Distribution/#android) and unpack it.
 2. Put your game zip in that folder, or in the folder above it.
 3. Run `Build_APK.bat` (or `py make_apk.py <your game zip>`; on macOS and Linux `python3 make_apk.py`).
 4. Copy `FunkeyReborn.apk` to the phone (Android 7 or newer) and open it.
