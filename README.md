@@ -4,7 +4,7 @@ U.B. Funkeys on an Android phone, offline: the game runs in [Ruffle](https://ruf
 local server of [FunkeyReborn](https://github.com/FunkeyReborn/FunkeyReborn) run inside the app
 ([Pyodide](https://pyodide.org)). No PC and no network are needed to play.
 
-**This repository and its releases contain no game files.** You build your own APK from your own copy of
+**The source code in this repository contains no game files.** You build your own APK from your own copy of
 the game, on your PC. That APK is for your own use: **do not share it**.
 
 ## Make your APK
